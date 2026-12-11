@@ -32,6 +32,8 @@ interface PlanExecution {
   id: string;
   status: string;
   href: string;
+  is_retry?: boolean;
+  retry_of_id?: string;
 }
 
 export interface JourneyInfo {
@@ -57,7 +59,14 @@ interface JourneyExecution {
   app_href: string;
 }
 
+export interface EventStatus {
+  succeeded?: boolean;
+  succeeded_first_attempt?: boolean;
+  succeeded_with_retries?: boolean;
+}
+
 export interface ExecutionResult {
+  event_status?: EventStatus;
   plan_execution_metrics: PlanExecutionMetrics;
   journey_execution_metrics: JourneyExecutionMetrics;
   executions: Execution[];

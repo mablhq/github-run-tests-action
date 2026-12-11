@@ -148,6 +148,10 @@ jobs:
 `tests_run`, `tests_passed`, `tests_failed`) are only available when
 `await-completion` is `true` (the default).
 
+**Note**: When a plan retries on failure, the step passes if the retry passes.
+The metric outputs count every run, so a failed attempt that later passed on
+retry still appears in `plans_failed` and `tests_failed`.
+
 
 ## Contributing
 

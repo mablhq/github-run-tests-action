@@ -18,7 +18,7 @@ export function prettyFormatExecution(execution: Execution): string {
 
   planTable.push([
     'Plan Name:',
-    execution.plan.name,
+    formatPlanName(execution),
     'Status:',
     execution.success ? 'Passed' : 'Failed',
     'Duration:',
@@ -58,6 +58,12 @@ export function prettyFormatExecution(execution: Execution): string {
   outputString += outputTable(testTable);
 
   return outputString;
+}
+
+export function formatPlanName(execution: Execution): string {
+  return execution.plan_execution?.is_retry
+    ? `[Retry] ${execution.plan.name}`
+    : execution.plan.name;
 }
 
 function outputTable(table: Table.Table): string {
