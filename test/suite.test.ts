@@ -1,7 +1,92 @@
 import {MablApiClient} from '../src/mablApiClient.js';
-import {booleanInput, optionalArrayInput, optionalInput, run} from '../src/index.js';
+import {
+  booleanInput,
+  deploymentSucceeded,
+  optionalArrayInput,
+  optionalInput,
+  run,
+} from '../src/index.js';
 import {ActionInputs} from '../src/constants.js';
 import {AxiosHeaders} from 'axios';
+import {Execution, ExecutionResult} from '../src/entities/ExecutionResult.js';
+import {formatPlanName} from '../src/table.js';
+
+function executionResult(
+  failedTests: number,
+  eventStatus?: ExecutionResult['event_status'],
+): ExecutionResult {
+  return {
+    event_status: eventStatus,
+    plan_execution_metrics: {total: 2, passed: 1, failed: 1},
+    journey_execution_metrics: {total: 2, passed: 2 - failedTests, failed: failedTests},
+    executions: [],
+  };
+}
+
+function execution(isRetry?: boolean): Execution {
+  return {
+    status: 'succeeded',
+    success: true,
+    plan: {id: 'plan-id', name: 'Smoke plan', href: 'href', app_href: 'app-href'},
+    plan_execution: {id: 'run-id', status: 'succeeded', href: 'href', is_retry: isRetry},
+    journeys: [],
+    journey_executions: [],
+    start_time: 0,
+    stop_time: 1_000,
+  };
+}
+
+describe('deployment outcome', () => {
+  it('passes when the API reports success after a retry, despite failed first attempts', () => {
+    expect(
+      deploymentSucceeded(
+        executionResult(1, {
+          succeeded: true,
+          succeeded_first_attempt: false,
+          succeeded_with_retries: true,
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it('fails when the API reports failure', () => {
+    expect(
+      deploymentSucceeded(
+        executionResult(1, {
+          succeeded: false,
+          succeeded_first_attempt: false,
+          succeeded_with_retries: false,
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('fails when the API reports failure with no failed tests', () => {
+    expect(deploymentSucceeded(executionResult(0, {succeeded: false}))).toBe(false);
+  });
+
+  it('falls back to passing on zero failed tests without an API verdict', () => {
+    expect(deploymentSucceeded(executionResult(0))).toBe(true);
+  });
+
+  it('falls back to failing on failed tests without an API verdict', () => {
+    expect(deploymentSucceeded(executionResult(1))).toBe(false);
+  });
+});
+
+describe('plan name formatting', () => {
+  it('labels retry plan runs', () => {
+    expect(formatPlanName(execution(true))).toBe('[Retry] Smoke plan');
+  });
+
+  it('leaves first attempts unlabeled', () => {
+    expect(formatPlanName(execution(false))).toBe('Smoke plan');
+  });
+
+  it('leaves runs without a retry flag unlabeled', () => {
+    expect(formatPlanName(execution())).toBe('Smoke plan');
+  });
+});
 
 
 describe('GitHub Action tests', () => {

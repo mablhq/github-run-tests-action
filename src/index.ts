@@ -255,8 +255,13 @@ export async function run(enableFailureExitCodes = true): Promise<void> {
       '' + finalExecutionResult.journey_execution_metrics.failed,
     );
 
-    if (finalExecutionResult.journey_execution_metrics.failed === 0) {
+    if (deploymentSucceeded(finalExecutionResult)) {
       core.debug('Deployment plans passed');
+      if (finalExecutionResult.journey_execution_metrics.failed > 0) {
+        core.info(
+          `${finalExecutionResult.journey_execution_metrics.failed} failed mabl test run(s) passed on retry`,
+        );
+      }
     } else if (continueOnPlanFailure) {
       core.warning(
         `There were ${finalExecutionResult.journey_execution_metrics.failed} test failures but the continueOnPlanFailure flag is set so the task has been marked as passing`,
@@ -272,6 +277,18 @@ export async function run(enableFailureExitCodes = true): Promise<void> {
       `mabl deployment task failed for the following reason: ${err}`,
     );
   }
+}
+
+/**
+ * Prefer the API's verdict, which counts a plan as passed when its automatic
+ * retry passes. The failed-test count includes failed attempts that were
+ * later retried, so it is only a fallback for responses without a verdict.
+ */
+export function deploymentSucceeded(executionResult: ExecutionResult): boolean {
+  return (
+    executionResult.event_status?.succeeded ??
+    executionResult.journey_execution_metrics.failed === 0
+  );
 }
 
 function sleep(milliseconds: number): Promise<number> {
